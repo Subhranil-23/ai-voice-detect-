@@ -26,6 +26,9 @@ import qrcode
 from dotenv import load_dotenv
 from starlette.concurrency import run_in_threadpool
 from pymongo.errors import PyMongoError
+import gridfs
+from bson import ObjectId
+from bson.errors import InvalidId
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -35,11 +38,15 @@ from app.db.models import (
     COLLECTION_AUTHENTICATOR_CREDENTIALS,
     COLLECTION_CONTACT_MESSAGES,
     COLLECTION_DETECTION_LOGS,
+    COLLECTION_USERS,
+    COLLECTION_VOICE_COMPARISON_TESTS,
     COLLECTION_VOICEPRINT_REGISTRATIONS,
     build_authenticator_credential_doc,
     build_contact_message_doc,
     build_detection_log_doc,
+    build_voice_comparison_test_doc,
     build_voiceprint_registration_doc,
+    utcnow,
 )
 from app.services.detector import predict_audio
 from app.services.voice_protection import create_voice_removed_copy
@@ -439,6 +446,8 @@ def reverse_geocode_upload_location(latitude, longitude):
 class OtpSendRequest(BaseModel):
     phone_number: str
     local_phone_number: str
+    name: str | None = None
+    country: str | None = None
 
 
 class OtpVerifyRequest(BaseModel):
@@ -570,6 +579,29 @@ def setup_authenticator(request: OtpSendRequest):
             )
         else:
             secret = credential["secret"]
+
+        now_utc = utcnow()
+        user_fields = {
+            "local_phone_number": request.local_phone_number,
+            "updated_at": now_utc,
+        }
+        if request.name and request.name.strip():
+            user_fields["name"] = request.name.strip()
+        if request.country and request.country.strip():
+            user_fields["country"] = request.country.strip()
+
+        db[COLLECTION_USERS].update_one(
+            {"phone_number": request.phone_number},
+            {
+                "$set": user_fields,
+                "$setOnInsert": {
+                    "phone_number": request.phone_number,
+                    "otp_verified": False,
+                    "created_at": now_utc,
+                },
+            },
+            upsert=True,
+        )
     except PyMongoError as exc:
         raise HTTPException(status_code=503, detail="Could not save authenticator setup.") from exc
 
@@ -630,6 +662,26 @@ def verify_otp(request: OtpVerifyRequest):
         raise HTTPException(status_code=401, detail="Incorrect or expired OTP. Use the current code from the latest authenticator setup.")
 
     OTP_ATTEMPTS.pop(request.phone_number, None)
+    try:
+        now_utc = utcnow()
+        db[COLLECTION_USERS].update_one(
+            {"phone_number": request.phone_number},
+            {
+                "$set": {
+                    "otp_verified": True,
+                    "last_verified_at": now_utc,
+                    "updated_at": now_utc,
+                },
+                "$setOnInsert": {
+                    "phone_number": request.phone_number,
+                    "local_phone_number": request.local_phone_number,
+                    "created_at": now_utc,
+                },
+            },
+            upsert=True,
+        )
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503, detail="Could not update user verification status.") from exc
     return {"status": "approved"}
 
 def process_audio_file(file_path):
@@ -782,6 +834,9 @@ async def predict_single(
     upload_longitude: float | None = Form(None),
     upload_location_accuracy_m: float | None = Form(None),
     upload_location_captured_at: str | None = Form(None),
+    user_name: str | None = Form(None),
+    phone_number: str | None = Form(None),
+    country: str | None = Form(None),
 ):
     valid_extensions = ('.wav', '.mp3', '.ogg', '.m4a', '.flac')
     if not file.filename.lower().endswith(valid_extensions):
@@ -880,6 +935,9 @@ async def predict_single(
                     upload_location_origin_confirmed=True,
                     upload_building_name=upload_building_name,
                     upload_floor_number=upload_floor_number,
+                    user_name=user_name.strip() if user_name and user_name.strip() else None,
+                    phone_number=phone_number.strip() if phone_number and phone_number.strip() else None,
+                    country=country.strip() if country and country.strip() else None,
                 )
             )
         except PyMongoError as exc:
@@ -1117,6 +1175,9 @@ async def translate_audio(file: UploadFile = File(...), target_language: str = F
 async def voice_clone_and_compare(
     file: UploadFile = File(...),
     custom_text: str | None = Form(None),
+    user_name: str | None = Form(None),
+    phone_number: str | None = Form(None),
+    country: str | None = Form(None),
 ):
     from app.services.voice_clone import clone_and_compare_voice
 
@@ -1133,6 +1194,12 @@ async def voice_clone_and_compare(
         with tempfile.NamedTemporaryFile(delete=False, suffix=source_suffix) as temp_file:
             shutil.copyfileobj(file.file, temp_file)
             raw_file_path = temp_file.name
+
+        audio_hasher = hashlib.sha256()
+        with open(raw_file_path, "rb") as audio_file:
+            for chunk in iter(lambda: audio_file.read(1024 * 1024), b""):
+                audio_hasher.update(chunk)
+        audio_sha256 = audio_hasher.hexdigest()
 
         try:
             audio_data, _ = await run_in_threadpool(
@@ -1171,12 +1238,64 @@ async def voice_clone_and_compare(
                 detail="Could not detect clear speech in the recording. Please speak clearly or enter text to synthesize.",
             )
 
-        return await run_in_threadpool(
+        comparison_result = await run_in_threadpool(
             clone_and_compare_voice,
             raw_file_path,
             text_to_synthesize,
             detected_language,
         )
+
+        db = get_db()
+        try:
+            fs = gridfs.GridFS(db)
+            user_audio_bytes = Path(raw_file_path).read_bytes()
+            user_content_type = file.content_type or "audio/wav"
+            user_audio_file_id = str(
+                fs.put(
+                    user_audio_bytes,
+                    filename=file.filename,
+                    content_type=user_content_type,
+                )
+            )
+
+            ai_audio_file_id = None
+            ai_audio_url = comparison_result.get("ai_audio_url", "")
+            if isinstance(ai_audio_url, str) and "," in ai_audio_url:
+                ai_audio_bytes = base64.b64decode(ai_audio_url.split(",", 1)[1])
+                ai_audio_file_id = str(
+                    fs.put(
+                        ai_audio_bytes,
+                        filename=f"ai_{Path(file.filename).stem}.wav",
+                        content_type="audio/wav",
+                    )
+                )
+
+            insert_result = db[COLLECTION_VOICE_COMPARISON_TESTS].insert_one(
+                build_voice_comparison_test_doc(
+                    user_name=user_name.strip() if user_name and user_name.strip() else None,
+                    phone_number=phone_number.strip() if phone_number and phone_number.strip() else None,
+                    country=country.strip() if country and country.strip() else None,
+                    audio_filename=file.filename,
+                    audio_sha256=audio_sha256,
+                    user_audio_file_id=user_audio_file_id,
+                    ai_audio_file_id=ai_audio_file_id,
+                    transcript=comparison_result["transcript"],
+                    language=comparison_result["language"],
+                    similarity=comparison_result["similarity"],
+                    user_voice=comparison_result["user_voice"],
+                    ai_voice=comparison_result["ai_voice"],
+                )
+            )
+            comparison_result["test_id"] = str(insert_result.inserted_id)
+            comparison_result["user_audio_file_id"] = user_audio_file_id
+            comparison_result["ai_audio_file_id"] = ai_audio_file_id
+        except PyMongoError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Voice comparison test could not be saved to the database.",
+            ) from exc
+
+        return comparison_result
     except HTTPException:
         raise
     except RuntimeError as exc:
@@ -1188,6 +1307,126 @@ async def voice_clone_and_compare(
     finally:
         if raw_file_path and Path(raw_file_path).exists():
             Path(raw_file_path).unlink(missing_ok=True)
+
+
+def _serialize_mongo_value(value):
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: _serialize_mongo_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_serialize_mongo_value(item) for item in value]
+    return value
+
+
+def _serialize_mongo_doc(doc: dict) -> dict:
+    serialized = {"id": str(doc["_id"])}
+    for key, value in doc.items():
+        if key == "_id":
+            continue
+        serialized[key] = _serialize_mongo_value(value)
+    return serialized
+
+
+@app.get("/users", tags=["Users & History"])
+def list_users(limit: int = 100):
+    safe_limit = max(1, min(limit, 200))
+    db = get_db()
+    try:
+        user_docs = list(
+            db[COLLECTION_USERS]
+            .find()
+            .sort([("updated_at", -1), ("created_at", -1)])
+            .limit(safe_limit)
+        )
+        comparison_counts = {
+            row["_id"]: row["count"]
+            for row in db[COLLECTION_VOICE_COMPARISON_TESTS].aggregate(
+                [
+                    {"$match": {"phone_number": {"$ne": None}}},
+                    {"$group": {"_id": "$phone_number", "count": {"$sum": 1}}},
+                ]
+            )
+        }
+        detection_counts = {
+            row["_id"]: row["count"]
+            for row in db[COLLECTION_DETECTION_LOGS].aggregate(
+                [
+                    {"$match": {"phone_number": {"$ne": None}}},
+                    {"$group": {"_id": "$phone_number", "count": {"$sum": 1}}},
+                ]
+            )
+        }
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503, detail="Could not load users from the database.") from exc
+
+    users = []
+    for doc in user_docs:
+        item = _serialize_mongo_doc(doc)
+        phone = item.get("phone_number")
+        item["voice_comparison_count"] = comparison_counts.get(phone, 0)
+        item["detection_count"] = detection_counts.get(phone, 0)
+        users.append(item)
+
+    return {"users": users}
+
+
+@app.get("/history", tags=["Users & History"])
+def list_history(phone_number: str | None = None, limit: int = 50):
+    safe_limit = max(1, min(limit, 200))
+    query = {"phone_number": phone_number.strip()} if phone_number and phone_number.strip() else {}
+    db = get_db()
+    try:
+        voice_tests = [
+            _serialize_mongo_doc(doc)
+            for doc in db[COLLECTION_VOICE_COMPARISON_TESTS]
+            .find(query)
+            .sort("created_at", -1)
+            .limit(safe_limit)
+        ]
+        detection_logs = [
+            _serialize_mongo_doc(doc)
+            for doc in db[COLLECTION_DETECTION_LOGS]
+            .find(query)
+            .sort("timestamp", -1)
+            .limit(safe_limit)
+        ]
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503, detail="Could not load history logs from the database.") from exc
+
+    return {
+        "voice_comparison_tests": voice_tests,
+        "detection_logs": detection_logs,
+    }
+
+
+@app.get("/history/audio/{file_id}", tags=["Users & History"])
+def get_history_audio(file_id: str):
+    try:
+        object_id = ObjectId(file_id)
+    except InvalidId as exc:
+        raise HTTPException(status_code=404, detail="Audio file not found.") from exc
+
+    db = get_db()
+    try:
+        fs = gridfs.GridFS(db)
+        grid_out = fs.get(object_id)
+        audio_bytes = grid_out.read()
+        content_type = grid_out.content_type or "audio/wav"
+        filename = grid_out.filename or f"{file_id}.wav"
+    except gridfs.errors.NoFile as exc:
+        raise HTTPException(status_code=404, detail="Audio file not found.") from exc
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503, detail="Could not load audio file.") from exc
+
+    return Response(
+        content=audio_bytes,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 if __name__ == "__main__":

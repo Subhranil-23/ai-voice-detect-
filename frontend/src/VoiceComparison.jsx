@@ -202,7 +202,7 @@ function MetricComparisonChart({ userMetrics, aiMetrics }) {
   );
 }
 
-export default function VoiceComparison({ apiFetch, onBack }) {
+export default function VoiceComparison({ apiFetch, onBack, userProfile }) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [userAudioBlob, setUserAudioBlob] = useState(null);
@@ -351,6 +351,9 @@ export default function VoiceComparison({ apiFetch, onBack }) {
     const formData = new FormData();
     const filename = userAudioBlob.name || 'user_recording.wav';
     formData.append('file', userAudioBlob, filename);
+    if (userProfile?.name) formData.append('user_name', userProfile.name);
+    if (userProfile?.phoneNumber) formData.append('phone_number', userProfile.phoneNumber);
+    if (userProfile?.country) formData.append('country', userProfile.country);
 
     try {
       const response = await apiFetch('/voice-clone-compare', {

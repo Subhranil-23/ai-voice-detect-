@@ -42,6 +42,11 @@ def init_db():
         )
         mongo_db["contact_messages"].create_index([("email", ASCENDING)])
         mongo_db["detection_logs"].create_index([("timestamp", DESCENDING)])
+        mongo_db["users"].create_index([("phone_number", ASCENDING)], unique=True)
+        mongo_db["voice_comparison_tests"].create_index([("created_at", DESCENDING)])
+        mongo_db["voice_comparison_tests"].create_index(
+            [("phone_number", ASCENDING), ("created_at", DESCENDING)]
+        )
         print(f"Connected to MongoDB database: {MONGODB_DB_NAME}")
     except PyMongoError as exc:
         print(f"Warning: MongoDB initialization check failed: {exc}")

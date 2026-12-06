@@ -4,6 +4,8 @@ COLLECTION_DETECTION_LOGS = "detection_logs"
 COLLECTION_CONTACT_MESSAGES = "contact_messages"
 COLLECTION_AUTHENTICATOR_CREDENTIALS = "authenticator_credentials"
 COLLECTION_VOICEPRINT_REGISTRATIONS = "voiceprint_registrations"
+COLLECTION_USERS = "users"
+COLLECTION_VOICE_COMPARISON_TESTS = "voice_comparison_tests"
 
 
 def utcnow() -> datetime:
@@ -29,8 +31,14 @@ def build_detection_log_doc(
     language: str = "English",
     mood: str | None = None,
     accuracy: float = 98.50,
+    user_name: str | None = None,
+    phone_number: str | None = None,
+    country: str | None = None,
 ) -> dict:
     return {
+        "user_name": user_name,
+        "phone_number": phone_number,
+        "country": country,
         "language": language,
         "verdict": verdict,
         "confidence": confidence,
@@ -83,5 +91,37 @@ def build_voiceprint_registration_doc(
         "model_version": model_version,
         "embedding": embedding,
         "consent_confirmed": bool(consent_confirmed),
+        "created_at": utcnow(),
+    }
+
+
+def build_voice_comparison_test_doc(
+    *,
+    user_name: str | None = None,
+    phone_number: str | None = None,
+    country: str | None = None,
+    audio_filename: str | None = None,
+    audio_sha256: str | None = None,
+    user_audio_file_id: str | None = None,
+    ai_audio_file_id: str | None = None,
+    transcript: str,
+    language: str,
+    similarity: dict,
+    user_voice: dict,
+    ai_voice: dict,
+) -> dict:
+    return {
+        "user_name": user_name,
+        "phone_number": phone_number,
+        "country": country,
+        "audio_filename": audio_filename,
+        "audio_sha256": audio_sha256,
+        "user_audio_file_id": user_audio_file_id,
+        "ai_audio_file_id": ai_audio_file_id,
+        "transcript": transcript,
+        "language": language,
+        "similarity": similarity,
+        "user_voice": user_voice,
+        "ai_voice": ai_voice,
         "created_at": utcnow(),
     }

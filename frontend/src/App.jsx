@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import humanProfile from './human-profile-outline.svg';
+import UsersHistory from './UsersHistory';
 import VoiceComparison from './VoiceComparison';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
@@ -162,6 +163,9 @@ function App() {
 
     const formData = new FormData();
     formData.append("file", selectedFile);
+    if (name.trim()) formData.append('user_name', name.trim());
+    if (country) formData.append('country', country);
+    if (country && contactInfo) formData.append('phone_number', getFullPhoneNumber(country, contactInfo));
 
     try {
       if (!navigator.geolocation) {
@@ -263,7 +267,12 @@ function App() {
       const response = await apiFetch('/otp/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone_number: phoneNumber, local_phone_number: contactInfo }),
+        body: JSON.stringify({
+          phone_number: phoneNumber,
+          local_phone_number: contactInfo,
+          name: name.trim(),
+          country,
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'Could not set up the authenticator.');
@@ -652,13 +661,41 @@ Accurately translating and transcribing spoken voice into written words, making 
               </span>
               <span className="text-pink-300 font-bold text-lg">→</span>
             </button>
+
+            <button
+              onClick={() => setScreen('users-history')}
+              className="w-full p-4 bg-gradient-to-r from-cyan-900/70 to-blue-900/70 hover:from-cyan-800/80 hover:to-blue-800/80 border border-cyan-300/40 rounded-xl text-left transition flex justify-between items-center shadow-md group"
+            >
+              <span className="flex items-center gap-2.5 font-semibold text-sm text-white group-hover:text-cyan-200 transition">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 text-cyan-300">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Users &amp; History Log
+              </span>
+              <span className="text-cyan-300 font-bold text-lg">→</span>
+            </button>
           </div>
         </div>
       )}
 
+      {/* ================= SCREEN 4C: USERS & HISTORY LOG ================= */}
+      {screen === 'users-history' && (
+        <UsersHistory apiFetch={apiFetch} apiUrl={apiUrl} onBack={() => setScreen('services')} />
+      )}
+
       {/* ================= SCREEN 4B: VOICE CLONE & COMPARISON ================= */}
       {screen === 'voice-compare' && (
-        <VoiceComparison apiFetch={apiFetch} onBack={() => setScreen('services')} />
+        <VoiceComparison
+          apiFetch={apiFetch}
+          onBack={() => setScreen('services')}
+          userProfile={{
+            name: name.trim(),
+            country,
+            phoneNumber: country && contactInfo ? getFullPhoneNumber(country, contactInfo) : '',
+          }}
+        />
       )}
 
       {/* ================= SCREEN 5: VOICE TRANSLATOR ================= */}
