@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 620" role="img" aria-labelledby="title description">
+  <title id="title">Human profile speaking Bengali, Hindi, and English alphabets</title>
+  <desc id="description">A clean side-profile outline with Bengali, Hindi, and English letters flowing from the mouth.</desc>
+  <rect width="760" height="620" fill="none"/>
+  <g fill="none" stroke="#67e8f9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M641 579c-26-68-82-107-144-139-33-17-51-48-47-85 3-28 18-51 37-74 27-33 37-80 34-135-6-105-74-174-180-174-101 0-171 62-181 158-5 45 1 74-20 91-22 18-49 27-68 52-15 20-11 38 10 45 19 6 42 5 61 10 14 4 26 13 40 20 12 6 23 8 34 7 5 11 0 20-11 28-16 12-26 28-21 44 5 16 25 21 46 27 17 5 27 15 28 30 2 25-12 43-33 55-42 25-77 53-101 98"/>
+    <path d="M114 272c17-7 34-10 50-8 20 2 35 11 49 23" stroke-width="4"/>
+    <path d="M340 238c-16-7-31-7-44 0m-18 34c16 10 33 11 49 2" stroke-width="4"/>
+    <path d="M385 311c15 5 28 4 40-3" stroke-width="4"/>
+    <path d="M294 372c24 8 48 8 71-1" stroke-width="4"/>
+  </g>
+  <g fill="#c084fc" font-family="Noto Sans Bengali, Nirmala UI, sans-serif" font-weight="700">
+    <text x="28" y="270" font-size="42">অ আ ক খ</text>
+    <text x="31" y="326" font-size="40" font-family="Noto Sans Devanagari, Nirmala UI, sans-serif">अ आ क ख</text>
+    <text x="42" y="382" font-size="39" font-family="Segoe UI, sans-serif">A B C D</text>
+  </g>
+  <g fill="none" stroke="#a5b4fc" stroke-width="4" stroke-linecap="round">
+    <path d="M232 278c-26-10-48-10-72-2"/>
+    <path d="M234 319c-28 0-52 5-73 17"/>
+    <path d="M235 361c-30 8-54 18-74 32"/>
+  </g>
+</svg>

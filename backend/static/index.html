@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Voice Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95em;
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+        
+        input[type="file"],
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="file"]:hover,
+        select:hover {
+            border-color: #667eea;
+        }
+        
+        input[type="file"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        button {
+            width: 100%;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.05em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .results {
+            display: none;
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #eee;
+        }
+        
+        .result-title {
+            font-size: 1.3em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .verdict-box {
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.2em;
+            font-weight: 600;
+        }
+        
+        .verdict-real {
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+            color: #155724;
+            border: 2px solid #28a745;
+        }
+        
+        .verdict-fake {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            color: #721c24;
+            border: 2px solid #dc3545;
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .security-panel {
+            background: #f8f9fa;
+            border: 1px solid #dfe3e8;
+            border-left: 4px solid #0d6efd;
+            border-radius: 8px;
+            padding: 18px;
+            margin-top: 18px;
+        }
+        
+        .metric {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .metric-label {
+            color: #666;
+            font-size: 0.85em;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .metric-value {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: #333;
+        }
+        
+        .metric-value.percentage::after {
+            content: '%';
+            font-size: 0.8em;
+            margin-left: 2px;
+        }
+        
+        .spectrogram-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .spectrogram-container h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        
+        .spectrogram {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .error {
+            display: none;
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .success {
+            display: none;
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #c3e6cb;
+        }
+        
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 1.8em;
+            }
+            
+            .metrics {
+                grid-template-columns: 1fr;
+            }
+            
+            .metric-value {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Deepfake Voice Detection</h1>
+        <p class="subtitle">Upload an audio file to detect if it's a real or deepfake voice</p>
+        
+        <div class="error" id="errorMessage"></div>
+        <div class="success" id="successMessage"></div>
+        
+        <form id="detectionForm">
+            <div class="form-group">
+                <label for="audioFile">Select Audio File *</label>
+                <input type="file" id="audioFile" name="file" accept="audio/*" required>
+                <small style="color: #666; margin-top: 5px; display: block;">Supported formats: MP3, WAV, FLAC, OGG</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="language">Language/Accent</label>
+                <select id="language" name="language">
+                    <option value="Bengali">Bengali</option>
+                    <option value="English (Indian Accent)">English (Indian Accent)</option>
+                    <option value="English (US Accent)">English (US Accent)</option>
+                    <option value="English (British Accent)">English (British Accent)</option>
+                    <option value="Hindi">Hindi</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            
+            <button type="submit" id="submitBtn">Analyze Audio</button>
+        </form>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 15px; color: #666;">Processing audio... Please wait</p>
+        </div>
+        
+        <div class="results" id="results">
+            <div class="result-title">Detection Results</div>
+            
+            <div class="verdict-box" id="verdictBox">
+                LOADING...
+            </div>
+            
+            <div class="metrics">
+                <div class="metric">
+                    <div class="metric-label">Confidence</div>
+                    <div class="metric-value percentage" id="confidence">-</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Accuracy</div>
+                    <div class="metric-value percentage" id="accuracy">-</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Real Probability</div>
+                    <div class="metric-value percentage" id="realProb">-</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Fake Probability</div>
+                    <div class="metric-value percentage" id="fakeProb">-</div>
+                </div>
+            </div>
+            
+            <div class="metric">
+                <div class="metric-label">Detected Mood</div>
+                <div class="metric-value" id="mood" style="font-size: 1.1em;">-</div>
+            </div>
+
+            <div class="security-panel">
+                <div class="result-title" style="margin-bottom: 12px; font-size: 1.1em;">Cybersecurity Status</div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="metric-label">Protection Status</div>
+                        <div class="metric-value" id="protectionStatus">-</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Watermark Detect</div>
+                        <div class="metric-value" id="watermarkDetected">-</div>
+                    </div>
+                </div>
+                <div class="metric" style="margin-top: 12px;">
+                    <div class="metric-label">Watermark Hash</div>
+                    <div class="metric-value" id="watermarkHash" style="font-size: 0.9em; word-break: break-all;">-</div>
+                </div>
+            </div>
+            
+            <div class="spectrogram-container">
+                <h3>Audio Spectrogram</h3>
+                <img id="spectrogram" class="spectrogram" alt="Audio Spectrogram">
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const form = document.getElementById('detectionForm');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const errorDiv = document.getElementById('errorMessage');
+        const successDiv = document.getElementById('successMessage');
+        const submitBtn = document.getElementById('submitBtn');
+        
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('audioFile');
+            const languageSelect = document.getElementById('language');
+            
+            if (!fileInput.files.length) {
+                showError('Please select an audio file');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('language', languageSelect.value);
+            
+            try {
+                submitBtn.disabled = true;
+                loading.style.display = 'block';
+                results.style.display = 'none';
+                errorDiv.style.display = 'none';
+                
+                const response = await fetch('/detect', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                displayResults(data);
+                showSuccess('Detection completed successfully!');
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError(`Error: ${error.message}`);
+            } finally {
+                submitBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        });
+        
+        function displayResults(data) {
+            const verdictBox = document.getElementById('verdictBox');
+            const verdict = data.verdict;
+            
+            verdictBox.textContent = `Verdict: ${verdict}`;
+            verdictBox.className = `verdict-box verdict-${verdict.toLowerCase()}`;
+            
+            document.getElementById('confidence').textContent = data.confidence.toFixed(2);
+            document.getElementById('accuracy').textContent = data.accuracy.toFixed(2);
+            document.getElementById('realProb').textContent = data.real_probability.toFixed(2);
+            document.getElementById('fakeProb').textContent = data.fake_probability.toFixed(2);
+            document.getElementById('mood').textContent = data.mood;
+
+            const protection = data.voice_protection || {};
+            document.getElementById('protectionStatus').textContent = protection.protection_status || 'unknown';
+            document.getElementById('watermarkDetected').textContent = protection.watermark_detected ? 'Yes' : 'No';
+            document.getElementById('watermarkHash').textContent = protection.watermark_hash || 'not available';
+            
+            if (data.spectrogram) {
+                document.getElementById('spectrogram').src = `data:image/png;base64,${data.spectrogram}`;
+            }
+            
+            results.style.display = 'block';
+        }
+        
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+        
+        function showSuccess(message) {
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

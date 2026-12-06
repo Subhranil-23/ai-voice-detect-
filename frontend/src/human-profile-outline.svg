@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 760" role="img" aria-labelledby="title desc">
+  <title id="title">Side profile speaking Bengali, Hindi, and English alphabets</title>
+  <desc id="desc">A hand-drawn style human side profile facing left with multilingual alphabets at the mouth.</desc>
+  <rect width="760" height="760" fill="#ffffff"/>
+  <g fill="none" stroke="#312e81" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M155 735 C184 691 216 663 261 644 C297 629 320 616 319 581 C319 558 307 548 285 541 C252 531 226 520 222 500 C218 483 230 466 251 452 C270 439 281 425 278 408 C275 399 267 393 258 388 C264 383 267 378 260 374 C251 370 242 371 232 369 C218 367 204 366 199 359 C194 352 199 343 207 335 C219 323 234 314 250 306 C265 299 275 291 279 281 C282 272 281 263 280 253 C273 205 285 159 310 119 C351 57 425 35 505 43 C604 53 663 111 674 201 C682 265 675 340 654 397 C643 427 630 453 617 474 C599 503 594 531 603 555 C612 580 633 595 659 608 C704 631 729 659 755 698" />
+    <path d="M244 384 C255 374 266 376 276 381 C286 378 300 382 312 389 C300 397 286 400 272 397 C260 396 251 391 244 384Z" fill="#ffffff" stroke-width="4" />
+    <path d="M247 401 C262 407 282 408 306 397" stroke="#312e81" stroke-width="3" />
+    <path d="M249 414 C263 419 280 420 297 412 C290 429 278 437 264 431 C255 427 250 421 249 414Z" fill="#312e81" stroke-width="4" />
+  </g>
+  <g fill="#312e81" font-weight="700">
+    <text x="30" y="356" font-size="32" font-family="Noto Sans Bengali, Nirmala UI, sans-serif">অ আ</text>
+    <text x="43" y="399" font-size="31" font-family="Noto Sans Devanagari, Nirmala UI, sans-serif">अ आ</text>
+    <text x="58" y="443" font-size="30" font-family="Segoe UI, sans-serif">A B C</text>
+  </g>
+  <g fill="none" stroke="#312e81" stroke-width="2.2" stroke-linecap="round">
+    <path d="M245 389 C224 378 204 365 181 357 C164 351 148 350 132 350" stroke="#06b6d4" stroke-width="3" />
+    <path d="M247 404 C224 401 202 398 181 394 C166 392 153 392 140 392" stroke="#06b6d4" stroke-width="3" />
+    <path d="M249 417 C225 420 204 426 184 431 C171 434 161 434 151 433" stroke="#06b6d4" stroke-width="3" />
+    <circle cx="228" cy="381" r="3" fill="#06b6d4" stroke="none" />
+    <circle cx="218" cy="398" r="2.5" fill="#06b6d4" stroke="none" />
+    <circle cx="226" cy="419" r="2.5" fill="#06b6d4" stroke="none" />
+  </g>
+</svg>

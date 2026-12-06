@@ -1,0 +1,41 @@
+# Environment files may contain database credentials and API keys.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python environments and generated files.
+.venv/
+venv/
+venv_*/
+**/.venv/
+**/venv/
+**/venv_*/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Frontend dependencies and build output.
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Local databases, logs, caches, datasets, and generated audio.
+*.db
+*.sqlite
+*.sqlite3
+backend/audit_log.csv
+.cache/
+**/.cache/
+datasets/
+backend/datasets/
+
+# Local tools and editor artifacts.
+*.vsix
+.idea/
+
+test_voice.wav

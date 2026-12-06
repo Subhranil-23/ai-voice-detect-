@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+	input:not([type='file']):not([type='checkbox']):not([type='radio']),
+	textarea {
+		background-color: #fff;
+		color: #111827;
+	}
+
+	input::placeholder,
+	textarea::placeholder {
+		color: rgb(17 24 39 / 0.55);
+		opacity: 1;
+	}
+}
